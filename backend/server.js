@@ -1,4 +1,7 @@
 
+
+
+
 const express = require("express");
 const cors = require("cors");
 const jwt = require("jsonwebtoken");
@@ -14,116 +17,83 @@ app.use(cors({
 app.use(express.json());
 
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_SECRET = process.env.JWT_SECRET || "student_management_secret";
 
-if (!JWT_SECRET) {
-    console.error("ERROR: JWT_SECRET is missing from .env");
-    process.exit(1);
-}
-
-let users = [];
-
-let students = [
-    { id: 1, name: "Ravi", course: "Java Full Stack" },
-    { id: 2, name: "Kiran", course: "ReactJS" },
-    { id: 3, name: "Suresh", course: "Angular" }
-];
-
-// Initialize admin user
-async function initializeUser() {
-    const hashedPassword = await bcrypt.hash("admin123", 10);
-
-    users = [{
+// Demo users
+const users = [
+    {
         id: 1,
         username: "admin",
-        password: hashedPassword
-    }];
+        password: bcrypt.hashSync("admin123", 10)
+    }
+];
 
-    console.log("Admin user initialized successfully");
-}
+// Student records
+let students = [
+    { id: 1, name: "Ravi", course: "Java Full Stack" },
+    { id: 2, name: "Sita", course: "React JS" }
+];
 
 // Login API
-app.post("/api/login", async (req, res) => {
+app.post("/login", async (req, res) => {
     try {
         const { username, password } = req.body;
 
         const user = users.find(u => u.username === username);
 
-        if (!user) {
-            return res.status(401).json({
-                message: "Invalid username or password"
-            });
-        }
-
-        const validPassword = await bcrypt.compare(
-            password,
-            user.password
-        );
-
-        if (!validPassword) {
+        if (!user || !await bcrypt.compare(password, user.password)) {
             return res.status(401).json({
                 message: "Invalid username or password"
             });
         }
 
         const token = jwt.sign(
-            {
-                id: user.id,
-                username: user.username
-            },
+            { id: user.id, username: user.username },
             JWT_SECRET,
-            {
-                expiresIn: process.env.JWT_EXPIRES_IN || "1h"
-            }
+            { expiresIn: "1h" }
         );
 
-        return res.json({
+        res.json({
             message: "Login successful",
-            token,
-            username: user.username
+            token
         });
 
     } catch (error) {
-        console.error("LOGIN ERROR:", error);
-
-        return res.status(500).json({
-            message: "Login server error: " + error.message
-        });
+        res.status(500).json({ message: "Server error" });
     }
 });
 
-// JWT middleware
-function verifyToken(req, res, next) {
+// Authentication middleware
+function authenticateToken(req, res, next) {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!authHeader) {
         return res.status(401).json({
-            message: "Access denied. Token missing."
+            message: "Access denied. Please login."
         });
     }
 
-    try {
-        const token = authHeader.split(" ")[1];
-        req.user = jwt.verify(token, JWT_SECRET);
+    const token = authHeader.split(" ")[1];
+
+    jwt.verify(token, JWT_SECRET, (err, user) => {
+        if (err) {
+            return res.status(403).json({
+                message: "Invalid or expired token"
+            });
+        }
+
+        req.user = user;
         next();
-    } catch (error) {
-        return res.status(403).json({
-            message: "Invalid or expired token"
-        });
-    }
+    });
 }
 
-// Get students
-app.get("/api/students", verifyToken, (req, res) => {
-    res.json({
-        message: "Students retrieved successfully",
-        user: req.user.username,
-        students
-    });
+// Get all students
+app.get("/students", authenticateToken, (req, res) => {
+    res.json(students);
 });
 
 // Add student
-app.post("/api/students", verifyToken, (req, res) => {
+app.post("/students", authenticateToken, (req, res) => {
     const { name, course } = req.body;
 
     if (!name || !course) {
@@ -132,10 +102,23 @@ app.post("/api/students", verifyToken, (req, res) => {
         });
     }
 
+    // Check duplicate names
+    const duplicate = students.find(
+        student =>
+            student.name.trim().toLowerCase() ===
+            name.trim().toLowerCase()
+    );
+
+    if (duplicate) {
+        return res.status(409).json({
+            message: "Duplicate names not allowed!"
+        });
+    }
+
     const newStudent = {
         id: Date.now(),
-        name,
-        course
+        name: name.trim(),
+        course: course.trim()
     };
 
     students.push(newStudent);
@@ -147,31 +130,24 @@ app.post("/api/students", verifyToken, (req, res) => {
 });
 
 // Delete student
-app.delete("/api/students/:id", verifyToken, (req, res) => {
+app.delete("/students/:id", authenticateToken, (req, res) => {
     const id = Number(req.params.id);
-    const initialLength = students.length;
 
-    students = students.filter(s => s.id !== id);
+    const index = students.findIndex(student => student.id === id);
 
-    if (students.length === initialLength) {
+    if (index === -1) {
         return res.status(404).json({
             message: "Student not found"
         });
     }
+
+    students.splice(index, 1);
 
     res.json({
         message: "Student deleted successfully"
     });
 });
 
-// Start server
-initializeUser()
-    .then(() => {
-        app.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
-        });
-    })
-    .catch(error => {
-        console.error("Server initialization failed:", error);
-    });
-
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
