@@ -1,9 +1,12 @@
 
+
+
+
 import React, { useState } from "react";
 import axios from "axios";
 import "./App.css";
 
-const API = "http://localhost:5000/api";
+const API = "https://jwt-student-backend-hky9.onrender.com";
 
 function App() {
   const [username, setUsername] = useState("");
@@ -15,6 +18,22 @@ function App() {
   const [name, setName] = useState("");
   const [course, setCourse] = useState("");
   const [message, setMessage] = useState("");
+
+  const fetchStudents = async (jwtToken = token) => {
+    try {
+      const response = await axios.get(`${API}/students`, {
+        headers: {
+          Authorization: `Bearer ${jwtToken}`
+        }
+      });
+
+      setStudents(response.data);
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "Unable to fetch students"
+      );
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -35,22 +54,6 @@ function App() {
     } catch (error) {
       setMessage(
         error.response?.data?.message || "Login failed"
-      );
-    }
-  };
-
-  const fetchStudents = async (jwtToken = token) => {
-    try {
-      const response = await axios.get(`${API}/students`, {
-        headers: {
-          Authorization: `Bearer ${jwtToken}`
-        }
-      });
-
-      setStudents(response.data.students);
-    } catch (error) {
-      setMessage(
-        error.response?.data?.message || "Unable to fetch students"
       );
     }
   };
@@ -118,7 +121,7 @@ function App() {
             type="text"
             placeholder="Username"
             value={username}
-            onChange={e => setUsername(e.target.value)}
+            onChange={(e) => setUsername(e.target.value)}
             required
           />
 
@@ -126,7 +129,7 @@ function App() {
             type="password"
             placeholder="Password"
             value={password}
-            onChange={e => setPassword(e.target.value)}
+            onChange={(e) => setPassword(e.target.value)}
             required
           />
 
@@ -149,14 +152,14 @@ function App() {
             <input
               placeholder="Student Name"
               value={name}
-              onChange={e => setName(e.target.value)}
+              onChange={(e) => setName(e.target.value)}
               required
             />
 
             <input
               placeholder="Course"
               value={course}
-              onChange={e => setCourse(e.target.value)}
+              onChange={(e) => setCourse(e.target.value)}
               required
             />
 
@@ -176,7 +179,7 @@ function App() {
             </thead>
 
             <tbody>
-              {students.map(student => (
+              {students.map((student) => (
                 <tr key={student.id}>
                   <td>{student.id}</td>
                   <td>{student.name}</td>
@@ -197,4 +200,3 @@ function App() {
 }
 
 export default App;
-// GitHub integration test
