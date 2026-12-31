@@ -1,4 +1,5 @@
 
+
 const express = require("express");
 const cors = require("cors");
 const jwt = require("jsonwebtoken");
@@ -7,20 +8,26 @@ require("dotenv").config();
 
 const app = express();
 
+// CORS configuration
 app.use(cors({
-    origin: "http://localhost:5173"
+    origin: [
+        "http://localhost:5173",
+        "https://jwt-student-app-zeta.vercel.app"
+    ]
 }));
 
 app.use(express.json());
 
+// Server configuration
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET) {
-    console.error("ERROR: JWT_SECRET is missing from .env");
+    console.error("ERROR: JWT_SECRET is missing");
     process.exit(1);
 }
 
+// Demo users and students
 let users = [];
 
 let students = [
@@ -28,6 +35,11 @@ let students = [
     { id: 2, name: "Kiran", course: "ReactJS" },
     { id: 3, name: "Suresh", course: "Angular" }
 ];
+
+// Home route
+app.get("/", (req, res) => {
+    res.send("Student Management Backend is running!");
+});
 
 // Initialize admin user
 async function initializeUser() {
@@ -77,7 +89,7 @@ app.post("/api/login", async (req, res) => {
             }
         );
 
-        return res.json({
+        res.json({
             message: "Login successful",
             token,
             username: user.username
@@ -86,13 +98,13 @@ app.post("/api/login", async (req, res) => {
     } catch (error) {
         console.error("LOGIN ERROR:", error);
 
-        return res.status(500).json({
-            message: "Login server error: " + error.message
+        res.status(500).json({
+            message: "Login server error"
         });
     }
 });
 
-// JWT middleware
+// JWT authentication middleware
 function verifyToken(req, res, next) {
     const authHeader = req.headers.authorization;
 
@@ -106,14 +118,15 @@ function verifyToken(req, res, next) {
         const token = authHeader.split(" ")[1];
         req.user = jwt.verify(token, JWT_SECRET);
         next();
+
     } catch (error) {
-        return res.status(403).json({
+        res.status(403).json({
             message: "Invalid or expired token"
         });
     }
 }
 
-// Get students
+// Get all students
 app.get("/api/students", verifyToken, (req, res) => {
     res.json({
         message: "Students retrieved successfully",
@@ -151,7 +164,7 @@ app.delete("/api/students/:id", verifyToken, (req, res) => {
     const id = Number(req.params.id);
     const initialLength = students.length;
 
-    students = students.filter(s => s.id !== id);
+    students = students.filter(student => student.id !== id);
 
     if (students.length === initialLength) {
         return res.status(404).json({
@@ -173,5 +186,6 @@ initializeUser()
     })
     .catch(error => {
         console.error("Server initialization failed:", error);
+        process.exit(1);
     });
 
